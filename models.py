@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional
 from database import Base
-from sqlalchemy import Column, String
+from sqlalchemy import Column, String, Integer, ForeignKey
 
 # =====================================================================
 # PHASE 1: PYDANTIC DATA STRUCTS (For API Request & Response Validation)
@@ -43,13 +43,22 @@ class TokenResponse(BaseModel):
 
 
 # =====================================================================
-# PHASE 2: SQLALCHEMY PERSISTENCE MODEL (For Hard Drive Storage Setup)
+# PHASE 2: SQLALCHEMY PERSISTENCE MODELS (For Hard Drive Storage Setup)
 # =====================================================================
 
 class DBUser(Base):
-    """Defines the structural map within your local SQLite database engine."""
+    """Defines the user structural map within your local SQLite database engine."""
     __tablename__ = "users"
     
     email = Column(String, primary_key=True, index=True)
     name = Column(String)
     hashed_password = Column(String)
+
+class DBFavorite(Base):
+    """Links user profiles directly to their favorite restaurant ID flags."""
+    __tablename__ = "favorites"
+    
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_email = Column(String, ForeignKey("users.email"), index=True)
+    restaurant_id = Column(String, nullable=False)
+    restaurant_name = Column(String, nullable=False)
