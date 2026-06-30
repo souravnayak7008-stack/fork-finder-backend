@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, status, Depends
+from fastapi import FastAPI, HTTPException, status, Depends, Query
 from passlib.context import CryptContext
 import jwt
 from datetime import datetime, timedelta
@@ -26,6 +26,11 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 JWT_SECRET = "SUPER_SECRET_FORK_FINDER_KEY_DO_NOT_SHARE"
 ALGORITHM = "HS256"
 
+
+# =====================================================================
+# AUTHENTICATION MODULES
+# =====================================================================
+
 @app.post("/api/v1/auth/signup", status_code=status.HTTP_201_CREATED)
 def signup(user: UserSignUp, db: Session = Depends(get_db)):
     """
@@ -50,6 +55,7 @@ def signup(user: UserSignUp, db: Session = Depends(get_db)):
     
     return {"status": "Success", "message": f"Account permanently created for {user.name}."}
 
+
 @app.post("/api/v1/auth/login", response_model=TokenResponse)
 def login(user: UserLogin, db: Session = Depends(get_db)):
     """
@@ -73,8 +79,13 @@ def login(user: UserLogin, db: Session = Depends(get_db)):
     
     return {"access_token": encoded_jwt, "token_type": "bearer"}
 
+
+# =====================================================================
+# DISCOVERY MODULES
+# =====================================================================
+
 @app.post("/api/v1/discover", response_model=List[RestaurantDiscoveryCard])
-def discover_restaurants(coords: LocationCoords, filter_type: str = "All"):
+def discover_restaurants(coords: LocationCoords, filter_type: str = Query("All", description="Filter conditions like 'All' or 'Open Now'")):
     """
     Queries location data, maps the proximity circle parameters, and returns
     a sorted, ranked breakdown list of nearby dining points.
@@ -90,8 +101,9 @@ def discover_restaurants(coords: LocationCoords, filter_type: str = "All"):
     except Exception as e:
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
 
+
 @app.post("/api/v1/discover/ai-mood", response_model=List[RestaurantDiscoveryCard])
-def discover_by_mood(coords: LocationCoords, mood: str):
+def discover_by_mood(coords: LocationCoords, mood: str = Query(..., description="The abstract vibe/mood selection string (e.g., 'cozy', 'celebration')")):
     """
     Passes an abstract vibe matrix key through an AI keyword routing matrix,
     pulling specialized, proximity-sorted points of interest.
