@@ -1,6 +1,6 @@
 import requests
 from geopy.distance import geodesic
-from typing import List, Dict
+from typing import List, Dict, Optional
 
 # Paste your real Google Maps key here when ready. Leaving it empty uses premium fallbacks.
 GOOGLE_API_KEY = "YOUR_GOOGLE_MAPS_API_KEY"
@@ -25,8 +25,11 @@ def fetch_places_from_google(lat: float, lng: float, keyword: str = "") -> List[
         "keyword": keyword,
         "key": GOOGLE_API_KEY
     }
-    response = requests.get(url, params=params)
-    return response.json().get("results", []) if response.status_code == 200 else LIVE_FALLBACK_DATA
+    try:
+        response = requests.get(url, params=params)
+        return response.json().get("results", []) if response.status_code == 200 else LIVE_FALLBACK_DATA
+    except Exception:
+        return LIVE_FALLBACK_DATA
 
 def compute_and_rank_forks(user_lat: float, user_lng: float, raw_places: List[Dict]) -> List[Dict]:
     """Calculates premium ellipsoidal line distances and maps structured response values."""
@@ -39,28 +42,43 @@ def compute_and_rank_forks(user_lat: float, user_lng: float, raw_places: List[Di
         p_lat = geom.get("lat", place.get("lat"))
         p_lng = geom.get("lng", place.get("lng"))
         
-        distance_mi = geodesic(user_coords, (p_lat, p_lng)).miles
+        # Fallback to user location if coordinates are entirely missing to prevent geo calculations from crashing
+        if p_lat is None or p_lng is None:
+            distance_mi = 0.0
+        else:
+            distance_mi = geodesic(user_coords, (p_lat, p_lng)).miles
         
         # Build image path resolution properties cleanly
         photo_ref = place.get("photos", [{}])[0].get("photo_reference", "")
         img_url = f"https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photoreference={photo_ref}&key={GOOGLE_API_KEY}" if photo_ref else "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4"
 
+        # Safely extract open_now data status cleanly across different structural shapes
+        is_open = False
+        if "opening_hours" in place and isinstance(place["opening_hours"], dict):
+            is_open = place["opening_hours"].get("open_now", False)
+        else:
+            is_open = place.get("open_now", False)
+
+        # Build output dictionary mapping keys EXACTLY to what Pydantic (models.py) requires
         results.append({
-            "id": place.get("place_id", place.get("id")),
-            "name": place.get("name"),
-            "rating": place.get("rating", 0.0),
-            "user_ratings_total": place.get("user_ratings_total", 0),
+            "id": place.get("place_id") or place.get("id") or "fork_unknown",
+            "name": place.get("name") or "Unknown Restaurant",
+            "rating": float(place.get("rating") or 0.0),
+            "user_ratings_total": int(place.get("user_ratings_total") or 0),
             "distance_miles": round(distance_mi, 2),
-            "address": place.get("vicinity", place.get("formatted_address", "")),
-            "open_now": place.get("opening_hours", {}).get("open_now", place.get("open_now")),
-            "cuisine_tags": place.get("types", []),
-            "price_level": place.get("price_level", 2),
+            "address": place.get("vicinity") or place.get("formatted_address") or "Address Unavailable",
+            "open_now": bool(is_open),
+            "cuisine_tags": place.get("types") or ["restaurant"],
+            "price_level": int(place.get("price_level") or 2),
             "hero_image_url": img_url
         })
+        
     return sorted(results, key=lambda x: x["distance_miles"])
 
 def get_ai_mood_keyword(mood: str) -> str:
     """Translates high-level user moods into targeted search keyword matrices."""
+    if not mood:
+        return ""
     mood_map = {
         "celebration": "fine dining luxury upscale",
         "cozy": "cafe bakery warm quiet",
