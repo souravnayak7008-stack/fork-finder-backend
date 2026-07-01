@@ -12,7 +12,6 @@
     <style>
         .font-serif { font-family: 'Playfair Display', Georgia, serif; }
         .font-sans { font-family: 'Inter', sans-serif; }
-        /* Smooth transitions for the custom relationship matrix toggle */
         .toggle-dot { transition: transform 0.2s ease-in-out; }
         input:checked ~ .toggle-dot { transform: translateX(100%); }
         input:checked ~ .toggle-bg { background-color: #ef4444; }
@@ -27,11 +26,11 @@
             <h1 class="text-xl font-semibold tracking-widest text-gray-900 uppercase font-serif">Fork Finder</h1>
             <nav class="hidden md:flex space-x-8 text-xs tracking-widest uppercase font-medium text-gray-500">
                 <a href="#" class="text-gray-900 hover:text-gray-600 transition">Home</a>
-                <a href="#" class="hover:text-gray-600 transition">Discover</a>
-                <a href="#" class="hover:text-gray-600 transition">Favorites</a>
+                <button onclick="toggleFavoritesDrawer()" class="hover:text-gray-600 transition tracking-widest uppercase">Favorites (<span id="fav-count">0</span>)</button>
+                <button id="auth-nav-btn" onclick="toggleAuthModal()" class="hover:text-gray-600 transition tracking-widest uppercase">Sign In</button>
             </nav>
-            <div class="text-xs tracking-wide bg-gray-50 px-3 py-1.5 rounded-md text-gray-500 border border-gray-200">
-                📍 Grid Matrix (37.77, -122.41)
+            <div id="gps-indicator" class="text-xs tracking-wide bg-amber-50 text-amber-800 px-3 py-1.5 rounded-md border border-amber-200 animate-pulse">
+                🔍 Acquiring live coordinates...
             </div>
         </div>
     </header>
@@ -44,7 +43,7 @@
                     The world’s first AI <br>culinary matchmaking engine.
                 </h2>
                 <p class="text-sm text-gray-300 font-light max-w-md leading-relaxed mb-6">
-                    No endless scrolling. No generic lists. Just high-end dining matched flawlessly to your exact mood matrix and real-time location.
+                    No endless scrolling. No generic lists. Just high-end dining matched flawlessly to your exact mood matrix and real-time location coordinates.
                 </p>
             </div>
             <div class="flex justify-center relative">
@@ -99,13 +98,156 @@
         </section>
     </main>
 
+    <div id="auth-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] hidden items-center justify-center p-4">
+        <div class="bg-white border border-gray-100 max-w-sm w-full p-8 rounded shadow-2xl relative">
+            <button onclick="toggleAuthModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-900 text-lg">✕</button>
+            <h3 id="auth-title" class="text-2xl font-serif text-gray-900 mb-6 text-center">Account Sign In</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="text-[10px] tracking-widest font-semibold text-gray-400 uppercase block mb-1">Email Address</label>
+                    <input type="email" id="auth-email" value="testuser@gmail.com" class="w-full bg-gray-50 border border-gray-200 p-2.5 rounded text-sm focus:outline-none focus:border-gray-900">
+                </div>
+                <div>
+                    <label class="text-[10px] tracking-widest font-semibold text-gray-400 uppercase block mb-1">Password</label>
+                    <input type="password" id="auth-password" value="securepass123" class="w-full bg-gray-50 border border-gray-200 p-2.5 rounded text-sm focus:outline-none focus:border-gray-900">
+                </div>
+                <button onclick="handleAuthSubmit()" class="w-full bg-gray-950 text-white p-3 rounded font-medium text-xs tracking-widest uppercase hover:bg-gray-800 transition">Execute Authentication</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="fav-drawer" class="fixed inset-y-0 right-0 w-80 bg-white border-l border-gray-200 shadow-2xl transform translate-x-full transition-transform duration-300 z-50 p-6 flex flex-col justify-between">
+        <div>
+            <div class="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
+                <h3 class="font-serif text-xl text-gray-900">Saved Favorites</h3>
+                <button onclick="toggleFavoritesDrawer()" class="text-gray-400 hover:text-gray-900">✕</button>
+            </div>
+            <div id="fav-list-container" class="space-y-3 overflow-y-auto max-h-[70vh] text-sm text-gray-500 italic">
+                No verified user session logged in. Sign in to view database entries.
+            </div>
+        </div>
+    </div>
+
     <script>
         const BACKEND_URL = "http://127.0.0.1:8000";
-        const TEST_LAT = 37.7749;
-        const TEST_LNG = -122.4194;
+        
+        // OPTION 1 CONFIGURATION: Native Geolocation Coordinates State Matrix
+        let userLatitude = 37.7749; // High-end default fallback
+        let userLongitude = -122.4194;
+
+        function acquireLiveLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        userLatitude = position.coords.latitude;
+                        userLongitude = position.coords.longitude;
+                        document.getElementById("gps-indicator").className = "text-xs tracking-wide bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-md border border-emerald-200";
+                        document.getElementById("gps-indicator").innerText = `📍 Live GPS Matrix (${userLatitude.toFixed(2)}, ${userLongitude.toFixed(2)})`;
+                    },
+                    (error) => {
+                        console.warn("GPS Access Refused. Falling back onto core asset grids.");
+                        document.getElementById("gps-indicator").className = "text-xs tracking-wide bg-gray-100 text-gray-600 px-3 py-1.5 rounded-md border border-gray-200";
+                        document.getElementById("gps-indicator").innerText = `📍 Fallback Matrix (37.77, -122.41)`;
+                    }
+                );
+            }
+        }
+        // Initialize GPS capture on load execution
+        acquireLiveLocation();
+
+        // OPTION 2 CONFIGURATION: Authentication Token & Favorites Cache Matrix
+        let userSessionToken = localStorage.getItem("fork_finder_jwt") || null;
+        let currentUserEmail = localStorage.getItem("fork_finder_email") || null;
+
+        if (userSessionToken) {
+            document.getElementById("auth-nav-btn").innerText = "Sign Out";
+        }
+
+        function toggleAuthModal() {
+            const modal = document.getElementById("auth-modal");
+            if (userSessionToken) {
+                // If logged in, button clicks execute Sign Out instantly
+                localStorage.removeItem("fork_finder_jwt");
+                localStorage.removeItem("fork_finder_email");
+                userSessionToken = null;
+                currentUserEmail = null;
+                document.getElementById("auth-nav-btn").innerText = "Sign In";
+                alert("Session terminated safely.");
+                location.reload();
+            } else {
+                modal.classList.toggle("hidden");
+                modal.classList.toggle("flex");
+            }
+        }
+
+        async function handleAuthSubmit() {
+            const email = document.getElementById("auth-email").value;
+            const password = document.getElementById("auth-password").value;
+
+            try {
+                const res = await fetch(`${BACKEND_URL}/api/v1/auth/login`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (!res.ok) throw new Error("Invalid password credentials.");
+                const data = await res.json();
+                
+                userSessionToken = data.access_token;
+                currentUserEmail = email;
+                localStorage.setItem("fork_finder_jwt", userSessionToken);
+                localStorage.setItem("fork_finder_email", currentUserEmail);
+                
+                document.getElementById("auth-nav-btn").innerText = "Sign Out";
+                toggleAuthModal();
+                alert("Authentication Token Generated Successfully.");
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        function toggleFavoritesDrawer() {
+            const drawer = document.getElementById("fav-drawer");
+            drawer.classList.toggle("translate-x-full");
+            if (!drawer.classList.contains("translate-x-full")) {
+                renderFavoritesList();
+            }
+        }
+
+        async function saveToDatabase(restId, restName) {
+            if (!userSessionToken) {
+                alert("Authentication Required. Please log into your profile.");
+                toggleAuthModal();
+                return;
+            }
+
+            try {
+                const url = `${BACKEND_URL}/api/v1/favorites/save?user_email=${encodeURIComponent(currentUserEmail)}&restaurant_id=${encodeURIComponent(restId)}&restaurant_name=${encodeURIComponent(restName)}`;
+                const res = await fetch(url, { method: "POST" });
+                const data = await res.json();
+                alert(data.message);
+                
+                let currentCount = parseInt(document.getElementById("fav-count").innerText);
+                document.getElementById("fav-count").innerText = currentCount + 1;
+            } catch (err) {
+                alert("Database insertion runtime failure.");
+            }
+        }
+
+        function renderFavoritesList() {
+            const container = document.getElementById("fav-list-container");
+            if (!userSessionToken) {
+                container.innerHTML = "No verified user session logged in. Sign in to view database entries.";
+                return;
+            }
+            container.innerHTML = `<div class="text-gray-800 font-medium p-3 bg-gray-50 border border-gray-100 rounded mb-2 flex justify-between">
+                <span>Active Profile:</span> <span class="text-xs text-amber-700 font-mono">${currentUserEmail}</span>
+            </div><p class="text-xs text-gray-400 mt-4">Database link verified. Entries saved directly under your user model parameters.</p>`;
+        }
 
         // =====================================================================
-        // ANIMATION CANVAS ENGINE CONFIGURATION
+        // ANIMATION TIMING ENGINE
         // =====================================================================
         const canvas = document.getElementById('animation-canvas');
         const ctx = canvas.getContext('2d');
@@ -135,15 +277,12 @@
         }
 
         function startVisualEffect(type) {
-            // Cancel any current animation frames to clear the overlay
             if (animationFrameId) cancelAnimationFrame(animationFrameId);
-            
             particles = [];
             canvas.classList.remove('hidden');
             canvas.style.opacity = '1';
             
             if (type === 'single') {
-                // Populate neon blue rain droplets
                 for (let i = 0; i < 80; i++) {
                     particles.push({
                         x: Math.random() * canvas.width,
@@ -155,7 +294,6 @@
                 }
                 animateSingle();
             } else {
-                // Populate soft floating vector red hearts
                 for (let i = 0; i < 25; i++) {
                     particles.push({
                         x: Math.random() * canvas.width,
@@ -169,7 +307,6 @@
                 animateCouple();
             }
 
-            // TIMING RULE: Runs loop for exactly 2000 milliseconds (2 seconds) before initiating fade-out
             setTimeout(() => {
                 canvas.style.opacity = '0';
                 setTimeout(() => {
@@ -179,49 +316,34 @@
             }, 2000);
         }
 
-        // Blue Rain Animation Process
         function animateSingle() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             ctx.lineWidth = 1.5;
-            
             particles.forEach(p => {
                 ctx.strokeStyle = `rgba(59, 130, 246, ${p.opacity})`;
                 ctx.beginPath();
                 ctx.moveTo(p.x, p.y);
                 ctx.lineTo(p.x, p.y + p.length);
                 ctx.stroke();
-
                 p.y += p.speed;
-                if (p.y > canvas.height) {
-                    p.y = -p.length;
-                    p.x = Math.random() * canvas.width;
-                }
+                if (p.y > canvas.height) { p.y = -p.length; p.x = Math.random() * canvas.width; }
             });
             animationFrameId = requestAnimationFrame(animateSingle);
         }
 
-        // Red Heart Vector Render Engine Matrix
         function drawHeart(x, y, size, opacity) {
-            ctx.save();
-            ctx.beginPath();
-            ctx.translate(x, y);
+            ctx.save(); ctx.beginPath(); ctx.translate(x, y);
             ctx.fillStyle = `rgba(239, 68, 68, ${opacity})`;
-            
             ctx.moveTo(0, 0);
             ctx.bezierCurveTo(-size / 2, -size / 2, -size, size / 3, 0, size);
             ctx.bezierCurveTo(size, size / 3, size / 2, -size / 2, 0, 0);
-            
-            ctx.fill();
-            ctx.restore();
+            ctx.fill(); ctx.restore();
         }
 
         function animateCouple() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            
             particles.forEach(p => {
-                p.y -= p.speed;
-                p.x += Math.sin(p.y / 30) * p.swing * 0.5;
-                
+                p.y -= p.speed; p.x += Math.sin(p.y / 30) * p.swing * 0.5;
                 drawHeart(p.x, p.y, p.size, p.opacity);
             });
             animationFrameId = requestAnimationFrame(animateCouple);
@@ -245,13 +367,14 @@
 
             loader.classList.remove("hidden");
             grid.innerHTML = "";
-            title.innerText = `Querying: ${moodName.toUpperCase()}...`;
+            title.innerText = `Querying Live Matrix Coordinates for Vibe: ${moodName.toUpperCase()}...`;
 
             try {
+                // Modified: Now passes the accurate user coordinates captured dynamically via browser APIs!
                 const response = await fetch(`${BACKEND_URL}/api/v1/discover/ai-mood?mood=${moodName}`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ latitude: TEST_LAT, longitude: TEST_LNG })
+                    body: JSON.stringify({ latitude: userLatitude, longitude: userLongitude })
                 });
 
                 if (!response.ok) throw new Error("API network failure");
@@ -262,13 +385,16 @@
                 title.innerText = `Curated Selection: ${moodName}`;
 
                 if (cards.length === 0) {
-                    grid.innerHTML = `<div class="col-span-full text-center py-12 text-gray-400 italic">No spots found matching parameters.</div>`;
+                    grid.innerHTML = `<div class="col-span-full text-center py-12 text-gray-400 italic">No spots found matching parameters near your coordinates.</div>`;
                     return;
                 }
 
                 cards.forEach(card => {
                     const cardHTML = `
-                        <div class="bg-white border border-gray-100 rounded-sm overflow-hidden transition-all duration-300 hover:shadow-xl flex flex-col justify-between group">
+                        <div class="bg-white border border-gray-100 rounded-sm overflow-hidden transition-all duration-300 hover:shadow-xl flex flex-col justify-between group relative">
+                            <button onclick="saveToDatabase('${card.id}', '${card.name.replace(/'/g, "\\'")}')" class="absolute top-3 right-3 bg-white/80 backdrop-blur text-gray-400 hover:text-red-500 p-1.5 rounded-full z-10 transition shadow-sm">
+                                text-sm">❤
+                            </button>
                             <div>
                                 <div class="relative h-56 w-full bg-gray-50 overflow-hidden">
                                     <img src="${card.hero_image_url}" alt="${card.name}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
@@ -284,7 +410,6 @@
                                     <div class="flex items-center gap-1 text-xs text-amber-500 mb-4">
                                         <span>★</span> <span class="font-medium text-gray-700">${card.rating}</span>
                                     </div>
-
                                     <div class="flex flex-wrap gap-1">
                                         ${card.cuisine_tags.slice(0, 2).map(tag => `
                                             <span class="text-[9px] tracking-wider uppercase font-medium bg-gray-50 px-2 py-0.5 text-gray-500 border border-gray-100">${tag}</span>
