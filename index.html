@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fork Finder — Premium Culinary Discovery</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    
+    <style>
+        .font-serif { font-family: 'Playfair Display', Georgia, serif; }
+        .font-sans { font-family: 'Inter', sans-serif; }
+        /* Smooth transitions for the custom relationship matrix toggle */
+        .toggle-dot { transition: transform 0.2s ease-in-out; }
+        input:checked ~ .toggle-dot { transform: translateX(100%); }
+        input:checked ~ .toggle-bg { background-color: #ef4444; }
+    </style>
+</head>
+<body class="bg-[#f8f9fa] text-gray-800 font-sans antialiased min-h-screen relative overflow-x-hidden">
+
+    <canvas id="animation-canvas" class="fixed inset-0 pointer-events-none z-[9999] w-full h-full hidden opacity-0 transition-opacity duration-200"></canvas>
+
+    <header class="bg-white border-b border-gray-100 px-6 py-5 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-semibold tracking-widest text-gray-900 uppercase font-serif">Fork Finder</h1>
+            <nav class="hidden md:flex space-x-8 text-xs tracking-widest uppercase font-medium text-gray-500">
+                <a href="#" class="text-gray-900 hover:text-gray-600 transition">Home</a>
+                <a href="#" class="hover:text-gray-600 transition">Discover</a>
+                <a href="#" class="hover:text-gray-600 transition">Favorites</a>
+            </nav>
+            <div class="text-xs tracking-wide bg-gray-50 px-3 py-1.5 rounded-md text-gray-500 border border-gray-200">
+                📍 Grid Matrix (37.77, -122.41)
+            </div>
+        </div>
+    </header>
+
+    <section class="bg-[#0f2027] text-white py-16 px-6 relative overflow-hidden">
+        <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+            <div>
+                <span class="text-amber-400 font-serif italic text-lg block mb-2">Vibe-Checked Dining.</span>
+                <h2 class="text-3xl md:text-5xl font-serif leading-tight mb-4 text-white">
+                    The world’s first AI <br>culinary matchmaking engine.
+                </h2>
+                <p class="text-sm text-gray-300 font-light max-w-md leading-relaxed mb-6">
+                    No endless scrolling. No generic lists. Just high-end dining matched flawlessly to your exact mood matrix and real-time location.
+                </p>
+            </div>
+            <div class="flex justify-center relative">
+                <div class="w-64 h-64 md:w-80 md:h-80 rounded-full overflow-hidden shadow-2xl border-4 border-white/10">
+                    <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80" alt="Culinary Presentation" class="w-full h-full object-cover">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="max-w-6xl mx-auto px-6 py-12">
+        <section class="text-center mb-12 relative">
+            
+            <div class="absolute right-0 top-0 flex items-center gap-3 bg-white p-2 border border-gray-200 rounded-lg shadow-sm z-10">
+                <span id="toggle-label" class="text-[10px] font-semibold tracking-widest text-blue-500 uppercase">Single</span>
+                <label for="status-toggle" class="flex items-center cursor-pointer select-none">
+                    <div class="relative">
+                        <input type="checkbox" id="status-toggle" class="sr-only" onchange="triggerStatusAnimation(this)">
+                        <div class="toggle-bg block w-10 h-6 bg-blue-500 rounded-full transition-colors duration-200"></div>
+                        <div class="toggle-dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full shadow transition-transform duration-200"></div>
+                    </div>
+                </label>
+            </div>
+
+            <h2 class="text-2xl md:text-3xl font-serif text-gray-900 mb-6">Featured Vibe Selections</h2>
+            
+            <div class="flex flex-wrap justify-center gap-2 border-b border-gray-200 pb-4 text-xs tracking-widest uppercase font-medium text-gray-400">
+                <button onclick="fetchByMood('cozy')" class="mood-btn px-5 py-2.5 rounded border border-gray-200 bg-white text-gray-700 hover:border-gray-900 transition-all">☕ Cozy Vibe</button>
+                <button onclick="fetchByMood('celebration')" class="mood-btn px-5 py-2.5 rounded border border-gray-200 bg-white text-gray-700 hover:border-gray-900 transition-all">🥂 Celebration</button>
+                <button onclick="fetchByMood('hungover')" class="mood-btn px-5 py-2.5 rounded border border-gray-200 bg-white text-gray-700 hover:border-gray-900 transition-all">🍕 Hungover</button>
+                <button onclick="fetchByMood('healthy')" class="mood-btn px-5 py-2.5 rounded border border-gray-200 bg-white text-gray-700 hover:border-gray-900 transition-all">🥗 Healthy</button>
+                <button onclick="fetchByMood('adventurous')" class="mood-btn px-5 py-2.5 rounded border border-gray-200 bg-white text-gray-700 hover:border-gray-900 transition-all">🌶️ Adventurous</button>
+            </div>
+        </section>
+
+        <section>
+            <div class="flex justify-between items-end mb-8 border-b border-gray-100 pb-4">
+                <h3 id="feed-title" class="text-xl font-serif tracking-wide text-gray-900">Matches For You</h3>
+                <span id="card-count" class="text-xs uppercase tracking-widest text-gray-400 font-medium">0 spots found</span>
+            </div>
+
+            <div id="loader" class="hidden text-center py-16">
+                <div class="inline-block animate-spin rounded-full h-6 w-6 border-2 border-gray-900 border-t-transparent"></div>
+                <p class="text-xs text-gray-400 tracking-wider uppercase mt-3">Consulting AI Coordinates Matrix...</p>
+            </div>
+
+            <div id="restaurant-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
+                <div class="col-span-full text-center py-16 text-gray-400 border border-dashed border-gray-300 bg-white rounded-md font-serif italic text-lg">
+                    Select an entry profile mood above to query live engine data.
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const BACKEND_URL = "http://127.0.0.1:8000";
+        const TEST_LAT = 37.7749;
+        const TEST_LNG = -122.4194;
+
+        // =====================================================================
+        // ANIMATION CANVAS ENGINE CONFIGURATION
+        // =====================================================================
+        const canvas = document.getElementById('animation-canvas');
+        const ctx = canvas.getContext('2d');
+        let animationFrameId = null;
+        let particles = [];
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function triggerStatusAnimation(toggleInput) {
+            const label = document.getElementById('toggle-label');
+            const isCouple = toggleInput.checked;
+
+            if (isCouple) {
+                label.innerText = "Couple";
+                label.className = "text-[10px] font-semibold tracking-widest text-red-500 uppercase";
+                startVisualEffect('couple');
+            } else {
+                label.innerText = "Single";
+                label.className = "text-[10px] font-semibold tracking-widest text-blue-500 uppercase";
+                startVisualEffect('single');
+            }
+        }
+
+        function startVisualEffect(type) {
+            // Cancel any current animation frames to clear the overlay
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            
+            particles = [];
+            canvas.classList.remove('hidden');
+            canvas.style.opacity = '1';
+            
+            if (type === 'single') {
+                // Populate neon blue rain droplets
+                for (let i = 0; i < 80; i++) {
+                    particles.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height - canvas.height,
+                        length: Math.random() * 20 + 15,
+                        speed: Math.random() * 12 + 10,
+                        opacity: Math.random() * 0.4 + 0.2
+                    });
+                }
+                animateSingle();
+            } else {
+                // Populate soft floating vector red hearts
+                for (let i = 0; i < 25; i++) {
+                    particles.push({
+                        x: Math.random() * canvas.width,
+                        y: canvas.height + Math.random() * 100,
+                        size: Math.random() * 15 + 10,
+                        speed: Math.random() * 2 + 1.5,
+                        opacity: Math.random() * 0.5 + 0.3,
+                        swing: Math.random() * 2
+                    });
+                }
+                animateCouple();
+            }
+
+            // TIMING RULE: Runs loop for exactly 2000 milliseconds (2 seconds) before initiating fade-out
+            setTimeout(() => {
+                canvas.style.opacity = '0';
+                setTimeout(() => {
+                    canvas.classList.add('hidden');
+                    if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                }, 200); 
+            }, 2000);
+        }
+
+        // Blue Rain Animation Process
+        function animateSingle() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.lineWidth = 1.5;
+            
+            particles.forEach(p => {
+                ctx.strokeStyle = `rgba(59, 130, 246, ${p.opacity})`;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x, p.y + p.length);
+                ctx.stroke();
+
+                p.y += p.speed;
+                if (p.y > canvas.height) {
+                    p.y = -p.length;
+                    p.x = Math.random() * canvas.width;
+                }
+            });
+            animationFrameId = requestAnimationFrame(animateSingle);
+        }
+
+        // Red Heart Vector Render Engine Matrix
+        function drawHeart(x, y, size, opacity) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.translate(x, y);
+            ctx.fillStyle = `rgba(239, 68, 68, ${opacity})`;
+            
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-size / 2, -size / 2, -size, size / 3, 0, size);
+            ctx.bezierCurveTo(size, size / 3, size / 2, -size / 2, 0, 0);
+            
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function animateCouple() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            particles.forEach(p => {
+                p.y -= p.speed;
+                p.x += Math.sin(p.y / 30) * p.swing * 0.5;
+                
+                drawHeart(p.x, p.y, p.size, p.opacity);
+            });
+            animationFrameId = requestAnimationFrame(animateCouple);
+        }
+
+        // =====================================================================
+        // RESTAURANT DISCOVERY BACKEND FETCH CALLS
+        // =====================================================================
+        async function fetchByMood(moodName) {
+            const grid = document.getElementById("restaurant-grid");
+            const loader = document.getElementById("loader");
+            const title = document.getElementById("feed-title");
+            const countLabel = document.getElementById("card-count");
+
+            document.querySelectorAll('.mood-btn').forEach(btn => {
+                btn.classList.remove('border-gray-950', 'bg-gray-950', 'text-white');
+                if(btn.innerText.toLowerCase().includes(moodName)) {
+                    btn.classList.add('border-gray-950', 'bg-gray-950', 'text-white');
+                }
+            });
+
+            loader.classList.remove("hidden");
+            grid.innerHTML = "";
+            title.innerText = `Querying: ${moodName.toUpperCase()}...`;
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/v1/discover/ai-mood?mood=${moodName}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ latitude: TEST_LAT, longitude: TEST_LNG })
+                });
+
+                if (!response.ok) throw new Error("API network failure");
+                const cards = await response.json();
+                
+                loader.classList.add("hidden");
+                countLabel.innerText = `${cards.length} spots verified`;
+                title.innerText = `Curated Selection: ${moodName}`;
+
+                if (cards.length === 0) {
+                    grid.innerHTML = `<div class="col-span-full text-center py-12 text-gray-400 italic">No spots found matching parameters.</div>`;
+                    return;
+                }
+
+                cards.forEach(card => {
+                    const cardHTML = `
+                        <div class="bg-white border border-gray-100 rounded-sm overflow-hidden transition-all duration-300 hover:shadow-xl flex flex-col justify-between group">
+                            <div>
+                                <div class="relative h-56 w-full bg-gray-50 overflow-hidden">
+                                    <img src="${card.hero_image_url}" alt="${card.name}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+                                    <span class="absolute top-3 left-3 bg-white/90 backdrop-blur text-[10px] tracking-widest font-semibold px-2 py-0.5 rounded-sm text-gray-800 shadow-sm">
+                                        ${card.distance_miles} MILES
+                                    </span>
+                                </div>
+                                <div class="p-4">
+                                    <span class="text-[10px] tracking-widest text-amber-600 font-semibold uppercase block mb-1">RESTAURANT RECIPE</span>
+                                    <h4 class="font-serif text-lg text-gray-900 font-medium mb-1 line-clamp-1 group-hover:text-amber-800 transition">${card.name}</h4>
+                                    <p class="text-xs text-gray-400 font-light mb-3 line-clamp-1">${card.address}</p>
+                                    
+                                    <div class="flex items-center gap-1 text-xs text-amber-500 mb-4">
+                                        <span>★</span> <span class="font-medium text-gray-700">${card.rating}</span>
+                                    </div>
+
+                                    <div class="flex flex-wrap gap-1">
+                                        ${card.cuisine_tags.slice(0, 2).map(tag => `
+                                            <span class="text-[9px] tracking-wider uppercase font-medium bg-gray-50 px-2 py-0.5 text-gray-500 border border-gray-100">${tag}</span>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="px-4 pb-4 pt-3 border-t border-gray-50 flex justify-between items-center text-xs">
+                                <span class="text-gray-400 font-light">Price tier: <span class="text-gray-800 font-medium">${"$".repeat(card.price_level)}</span></span>
+                                <span class="font-semibold tracking-wider text-[10px] ${card.open_now ? 'text-emerald-600' : 'text-rose-600'}">
+                                    ${card.open_now ? 'OPEN NOW' : 'CLOSED'}
+                                </span>
+                            </div>
+                        </div>
+                    `;
+                    grid.innerHTML += cardHTML;
+                });
+
+            } catch (err) {
+                loader.classList.add("hidden");
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-12 text-red-500 bg-red-50 border border-red-100 rounded-sm text-sm">
+                        ⚠️ Connection broken! Confirm local Python server engine execution parameters.
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
